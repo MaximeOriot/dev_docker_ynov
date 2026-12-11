@@ -43,6 +43,17 @@ Prefer to run your own instance? Rallly ships as a Docker image and can be self-
 
 See the [self-hosting docs](https://support.rallly.co/self-hosting) for installation and [configuration options](https://support.rallly.co/self-hosting/configuration-options).
 
+## 🚀 CI/CD (projet Dev avec Docker)
+
+[![Build rallly_selfhosted image](https://github.com/MaximeOriot/dev_docker_ynov/actions/workflows/docker-selfhosted-dev.yml/badge.svg)](https://github.com/MaximeOriot/dev_docker_ynov/actions/workflows/docker-selfhosted-dev.yml)
+
+À chaque push sur `main`, deux workflows tournent en parallèle :
+
+- `ci.yml` : types, lint, tests unitaires, scan Trivy et smoke test de la stack Docker ;
+- `docker-selfhosted-dev.yml` : build de l'image, smoke test (`scripts/smoke-test-image.sh`), puis publication sur `ghcr.io/maximeoriot/rallly_selfhosted` (tags `latest` et SHA du commit).
+
+La stack Portainer est ensuite redéployée avec l'image `latest`.
+
 ## 🛠️ Built with
 
 [Next.js](https://github.com/vercel/next.js/) · [Prisma](https://github.com/prisma/prisma) · [tRPC](https://github.com/trpc/trpc) · [TailwindCSS](https://github.com/tailwindlabs/tailwindcss)
