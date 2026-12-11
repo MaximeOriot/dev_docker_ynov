@@ -1,6 +1,7 @@
 import { absoluteUrl } from "@rallly/utils/absolute-url";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Trans } from "react-i18next/TransWithoutContext";
 import { OIDCAutoSignIn } from "@/app/[locale]/(auth)/login/components/oidc-auto-sign-in";
 import { env } from "@/env";
@@ -12,6 +13,7 @@ import { getTranslation } from "@/i18n/server";
 import { authLib, getSessionState } from "@/lib/auth";
 import { LAST_LOGIN_METHOD_COOKIE_NAME } from "@/lib/auth-config";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
+import { validateRedirectUrl } from "@/lib/utils/redirect";
 import { AlreadyLoggedIn } from "../components/already-logged-in";
 import {
   AuthPageContainer,
@@ -42,9 +44,13 @@ export default async function LoginPage(props: {
   searchParams?: Promise<{
     redirectTo?: string;
     error?: string;
+    provider?: string;
   }>;
 }) {
   const searchParams = await props.searchParams;
+  // `?provider=oidc` is the launch URL of the identity provider's app tile:
+  // the user already chose OIDC there, so skip the method picker.
+  const isOidcLaunch = searchParams?.provider === "oidc";
 
   // No automatic redirect to / — an automated redirect here is one leg of
   // the / ↔ /login redirect loop. The user must click through.
@@ -55,6 +61,11 @@ export default async function LoginPage(props: {
     sessionState.status === "authenticated" &&
     !sessionState.session.user.isGuest
   ) {
+    // Safe from the / ↔ /login loop: / never sends users to
+    // /login?provider=oidc, so this leg cannot be part of a cycle.
+    if (isOidcLaunch) {
+      redirect(validateRedirectUrl(searchParams?.redirectTo) ?? "/");
+    }
     return <AlreadyLoggedIn redirectTo={searchParams?.redirectTo} />;
   }
 
@@ -84,9 +95,12 @@ export default async function LoginPage(props: {
   const hasError = !!searchParams?.error;
 
   const shouldAutoSignIn =
-    hasOidc && !hasError && !isEmailLoginEnabled && !hasSocialLogin;
+    hasOidc &&
+    !hasError &&
+    (isOidcLaunch || (!isEmailLoginEnabled && !hasSocialLogin));
   /**
-   * If there is only one login method available, we should automatically redirect to the login page.
+   * Redirect straight to the OIDC provider when it is the only login method,
+   * or when the user arrived from the provider's app launcher.
    */
   if (shouldAutoSignIn) {
     return <OIDCAutoSignIn />;
